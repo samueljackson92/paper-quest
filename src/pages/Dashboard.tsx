@@ -25,7 +25,6 @@ export function Dashboard({ d, settings, badges }: { d: Derived; settings: Setti
     .filter((b) => !b.unlocked && b.target > 1)
     .sort((a, b) => b.value / b.target - a.value / a.target)[0];
   const recent = d.reads.slice(0, showAll ? 25 : 6);
-  const gid = settings.libraryType === 'group' ? settings.groupId : undefined;
 
   return (
     <div className="grid">
@@ -60,7 +59,7 @@ export function Dashboard({ d, settings, badges }: { d: Derived; settings: Setti
         <h2>Paper of the day</h2>
         {potd ? (
           <>
-            <ul className="papers"><PaperRow p={potd} groupId={gid} demo={settings.demo} actions={<MarkReadButton paperKey={potd.key} />} /></ul>
+            <ul className="papers"><PaperRow p={potd} demo={settings.demo} actions={<MarkReadButton paperKey={potd.key} />} /></ul>
             <p className="small">
               Worth <strong className="xp-text">+{paperXP(potd, d.now).total} XP</strong>
               {paperXP(potd, d.now).backlog > 0 && <> (includes a backlog bonus: it's been waiting {relativeDay(new Date(potd.dateAdded), d.now).replace(' ago', '')})</>}
@@ -97,7 +96,7 @@ export function Dashboard({ d, settings, badges }: { d: Derived; settings: Setti
         ) : (
           <ul className="papers">
             {recent.map((r) => (
-              <PaperRow key={r.paper.key} p={r.paper} groupId={gid} demo={settings.demo}
+              <PaperRow key={r.paper.key} p={r.paper} demo={settings.demo}
                 right={<><div className="xp-text">+{r.xp.total} XP</div><div className="muted small" title={r.date.toLocaleString()}>{relativeDay(r.date, d.now)}{r.source === 'backfill' ? ' ≈' : ''}</div></>} />
             ))}
           </ul>

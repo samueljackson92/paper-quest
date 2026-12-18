@@ -20,7 +20,8 @@ const VENUES = ['NeurIPS', 'ICML', 'ICLR', 'Nature', 'Science', 'JMLR', 'ACL', '
 const NAMES = ['Nguyen', 'Okafor', 'Silva', 'Kowalski', 'Tanaka', 'Haddad', 'Larsen', 'Ivanova', 'Mensah', 'Chen', 'García', 'Patel', 'Müller', 'Rossi', 'Kim', 'Novak'];
 const TAGS = ['methods', 'theory', 'survey', 'to-cite', 'thesis', 'benchmark', 'reading-group'];
 
-export function makeDemo(now = new Date()): { cache: Cache; ledger: Ledger } {
+/** Demo data: "My Library" plus a lab group that shares some papers with it. */
+export function makeDemo(now = new Date()): { caches: Record<string, Cache>; ledger: Ledger } {
   const r = rng(42);
   const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
   const today = startOfDay(now);
@@ -56,6 +57,7 @@ export function makeDemo(now = new Date()): { cache: Cache; ledger: Ledger } {
       venue: pick(VENUES),
       numPages: r() < 0.8 ? 6 + Math.floor(Math.pow(r(), 2) * 60) : undefined,
       url: 'https://example.org/paper/' + key,
+      doi: `10.5555/demo.${key.toLowerCase()}`,
       collections: r() < 0.6 ? [pick(['C1', 'C2', 'C3'])] : [],
     };
     if (p.itemType === 'book') p.numPages = 200 + Math.floor(r() * 300);
@@ -71,7 +73,7 @@ export function makeDemo(now = new Date()): { cache: Cache; ledger: Ledger } {
       if (readAt > now) continue;
       p.tags.push('read');
       p.dateModified = readAt.toISOString();
-      ledger[key] = { date: readAt.toISOString(), source: 'detected' };
+      ledger[`users/0:${key}`] = { date: readAt.toISOString(), source: 'detected' };
       annotate(key + 'A', readDay, Math.floor(r() * 12));
       if (r() < 0.4) annotate(key + 'A', addDays(readDay, -1), Math.floor(r() * 6));
     }
@@ -82,5 +84,27 @@ export function makeDemo(now = new Date()): { cache: Cache; ledger: Ledger } {
   for (let d = 0; d <= 11; d++) annotate(pick(keys) + 'A', addDays(today, -d), 1 + Math.floor(r() * 4));
   // ...including today, so the demo shows a lit flame.
   cache.annotations.TODAY = { key: 'TODAY', parentKey: pick(keys) + 'A', dateAdded: new Date(Math.max(today.getTime(), now.getTime() - 1800_000)).toISOString(), kind: 'highlight' };
-  return { cache, ledger };
+
+  // A shared lab group: 50 papers of its own plus 10 that are also in My Library (same DOI).
+  const lab: Cache = { libraryVersion: 1, lastSync: now.toISOString(), papers: {}, annotations: {}, attachments: {}, collections: { L1: 'Journal club' } };
+  for (let i = 0; i < 60; i++) {
+    const key = `G${String(i).padStart(4, '0')}`;
+    const shared = i < 10 ? cache.papers[keys[i * 7]] : undefined;
+    const ageDays = Math.floor(r() * 400);
+    const added = new Date(today.getTime() - ageDays * DAY).toISOString();
+    const p: Paper = shared
+      ? { ...shared, key, tags: [], dateAdded: added, dateModified: added, collections: ['L1'] }
+      : {
+        key, title: `${pick(A)} ${pick(B)} ${pick(C)}${pick(D)}`, creators: [pick(NAMES), pick(NAMES)], year: now.getFullYear() - Math.floor(r() * 5),
+        dateAdded: added, dateModified: added, tags: [], itemType: 'journalArticle', venue: pick(VENUES), numPages: 8 + Math.floor(r() * 20),
+        url: 'https://example.org/paper/' + key, doi: `10.5555/demo.${key.toLowerCase()}`, collections: r() < 0.5 ? ['L1'] : [],
+      };
+    lab.papers[key] = p;
+    if (!shared && r() < 0.3) {
+      const readAt = new Date(Math.min(now.getTime() - 3600_000, Date.parse(added) + Math.floor(r() * 60) * DAY));
+      p.tags.push('read');
+      ledger[`groups/1:${key}`] = { date: readAt.toISOString(), source: 'detected' };
+    }
+  }
+  return { caches: { 'users/0': cache, 'groups/1': lab }, ledger };
 }

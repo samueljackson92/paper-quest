@@ -24,7 +24,8 @@ export function annotationsByPaper(cache: Cache): Map<string, Annotation[]> {
 }
 
 /**
- * Reconcile the local read-date ledger with the current library.
+ * Reconcile the local read-date ledger with one library's current state.
+ * Ledger keys are "<libId>:<itemKey>"; only this library's entries are touched.
  * - A paper that newly carries a read tag is stamped with its dateModified (the moment it was tagged)
  *   and that date is locked: later edits to the item do not move it.
  * - On the very first sync every tagged paper is a "backfill": we use dateModified, or the paper's
@@ -36,15 +37,19 @@ export function updateLedger(
   cache: Cache,
   readTags: string[],
   isInitial: boolean,
+  libId: string,
 ): { ledger: Ledger; newlyRead: string[] } {
   const ledger: Ledger = {};
   const newlyRead: string[] = [];
+  const pre = `${libId}:`;
+  for (const [k, e] of Object.entries(prev)) if (!k.startsWith(pre)) ledger[k] = e;
   const byPaper = isInitial ? annotationsByPaper(cache) : undefined;
   for (const p of Object.values(cache.papers)) {
     if (!isRead(p, readTags)) continue;
-    const existing = prev[p.key];
+    const id = pre + p.key;
+    const existing = prev[id];
     if (existing) {
-      ledger[p.key] = existing;
+      ledger[id] = existing;
       continue;
     }
     if (isInitial) {
@@ -54,10 +59,10 @@ export function updateLedger(
         const last = anns.reduce((m, a) => (a.dateAdded > m ? a.dateAdded : m), anns[0].dateAdded);
         if (new Date(last) < new Date(date)) date = last;
       }
-      ledger[p.key] = { date, source: 'backfill' };
+      ledger[id] = { date, source: 'backfill' };
     } else {
-      ledger[p.key] = { date: p.dateModified, source: 'detected' };
-      newlyRead.push(p.key);
+      ledger[id] = { date: p.dateModified, source: 'detected' };
+      newlyRead.push(id);
     }
   }
   return { ledger, newlyRead };

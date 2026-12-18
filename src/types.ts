@@ -10,7 +10,19 @@ export interface Paper {
   venue?: string;
   numPages?: number;
   url?: string;
+  doi?: string;
   collections: string[];
+  /** Set on merged (multi-library) papers: library id ("users/1" | "groups/2") and the raw Zotero item key. */
+  lib?: string;
+  itemKey?: string;
+  /** Every library holding a copy of this paper (after duplicate merging). */
+  inLibs?: string[];
+}
+
+export interface Library {
+  id: string; // "users/123" or "groups/456"
+  name: string;
+  canWrite: boolean;
 }
 
 /** A PDF annotation or a child note. parentKey is an attachment key (annotation) or a paper key (note). */
@@ -42,8 +54,8 @@ export type Ledger = Record<string, LedgerEntry>;
 export interface Settings {
   userId: string;
   apiKey: string;
-  libraryType: 'user' | 'group';
-  groupId: string;
+  /** Selected library ids. Empty means just your own library. */
+  libraries: string[];
   readTags: string; // comma separated, case-insensitive
   weekStart: 0 | 1; // 0 = Sunday, 1 = Monday
   excludeTypes: string[];

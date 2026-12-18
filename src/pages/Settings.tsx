@@ -1,9 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import type { Cache, Ledger, Settings as S } from '../types';
-import { testConnection } from '../zotero/api';
+import type { Cache, Ledger, Library, Settings as S } from '../types';
+import { discoverLibraries } from '../zotero/libraries';
 
 interface Props {
   settings: S;
+  /** Libraries the key can read, as last discovered. */
+  libraries: Library[];
+  onLibraries?: (libs: Library[]) => void;
   cache: Cache | null;
   ledger: Ledger;
   onSave: (s: S) => void;
@@ -13,12 +16,19 @@ interface Props {
   connectOnly?: boolean;
 }
 
-export function Settings({ settings, cache, ledger, onSave, onImport, onResync, onReset, connectOnly }: Props) {
+export function Settings({ settings, libraries, onLibraries, cache, ledger, onSave, onImport, onResync, onReset, connectOnly }: Props) {
   const [s, setS] = useState<S>(settings);
   const [status, setStatus] = useState<{ ok: boolean | 'warn'; msg: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof S>(k: K, v: S[K]) => setS((p) => ({ ...p, [k]: v }));
+  const [found, setFound] = useState<Library[]>(settings.demo ? [] : libraries);
+  const own = `users/${s.userId.trim()}`;
+  const chosen = s.libraries.length ? s.libraries : [own];
+  const toggleLib = (id: string, on: boolean) => {
+    const next = on ? [...new Set([...chosen, id])] : chosen.filter((x) => x !== id);
+    if (next.length) set('libraries', next);
+  };
 
   const types = useMemo(() => {
     const c = new Map<string, number>();
@@ -30,10 +40,16 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
     setTesting(true);
     setStatus(null);
     try {
-      const { username, canWrite } = await testConnection(s);
-      setStatus(canWrite
-        ? { ok: true, msg: `Connected as ${username}. ✓ can read · ✓ can write` }
-        : { ok: 'warn', msg: `Connected as ${username}. ✓ can read · ✗ can't write. You'll need a key with write access to mark papers as read here.` });
+      const { username, libraries: libs } = await discoverLibraries(s);
+      setFound(libs);
+      if (!s.demo && s.userId.trim() === settings.userId.trim()) onLibraries?.(libs);
+      // Drop selected libraries this key can't read.
+      const keep = chosen.filter((id) => libs.some((l) => l.id === id));
+      if (keep.length !== chosen.length) set('libraries', keep);
+      const readOnly = libs.filter((l) => !l.canWrite);
+      setStatus(readOnly.length
+        ? { ok: 'warn', msg: `Connected as ${username}. Found ${libs.length} ${libs.length === 1 ? 'library' : 'libraries'}. This key can't write to ${readOnly.map((l) => l.name).join(', ')}, so you can't mark papers read there. Create a key with write access to fix that.` }
+        : { ok: true, msg: `Connected as ${username}. Found ${libs.length} ${libs.length === 1 ? 'library' : 'libraries'}, all readable and writable. Choose which to include below.` });
     } catch (e) {
       setStatus({ ok: false, msg: (e as Error).message });
     } finally {
@@ -66,11 +82,11 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
   return (
     <div className="grid">
       <section className="card span-2">
-        <h2>Connect your Zotero library</h2>
+        <h2>Connect your Zotero libraries</h2>
         <ol className="small steps">
           <li>Go to <a href="https://www.zotero.org/settings/keys" target="_blank" rel="noreferrer">zotero.org/settings/keys</a>. Your <strong>user ID</strong> is shown at the top.</li>
-          <li>Click <em>Create new private key</em>. Tick <em>Allow library access</em> and <em>Allow write access</em>. For a group library, also set <em>Default group permissions</em> to <em>Read/Write</em>. Save the key.</li>
-          <li>Paste both values below.</li>
+          <li>Click <em>Create new private key</em>. Tick <em>Allow library access</em> and <em>Allow write access</em>. For your groups, set <em>Default group permissions</em> to <em>Read/Write</em>. Save the key.</li>
+          <li>Paste both values below and press <em>Test connection &amp; find libraries</em>, then tick your library and any groups to include.</li>
         </ol>
         <form
           className="form"
@@ -80,22 +96,9 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
           }}
         >
           <label>
-            Library
-            <select value={s.libraryType} onChange={(e) => set('libraryType', e.target.value as S['libraryType'])}>
-              <option value="user">My library</option>
-              <option value="group">A group library</option>
-            </select>
-          </label>
-          <label>
             User ID
-            <input inputMode="numeric" value={s.userId} onChange={(e) => set('userId', e.target.value)} placeholder="e.g. 1234567" required={s.libraryType === 'user'} />
+            <input inputMode="numeric" value={s.userId} onChange={(e) => set('userId', e.target.value)} placeholder="e.g. 1234567" required />
           </label>
-          {s.libraryType === 'group' && (
-            <label>
-              Group ID
-              <input inputMode="numeric" value={s.groupId} onChange={(e) => set('groupId', e.target.value)} placeholder="From the group's URL" required />
-            </label>
-          )}
           <label>
             API key
             <input type="password" autoComplete="off" value={s.apiKey} onChange={(e) => set('apiKey', e.target.value)} required />
@@ -104,12 +107,29 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
             Write access lets you mark papers as read here: the site adds your read tag to the item in Zotero and never changes anything else. Your key is stored only in this browser's local storage and is sent only to api.zotero.org. This site has no server.
           </p>
           <div className="row">
-            <button type="button" className="button" onClick={test} disabled={testing || !s.apiKey}>
-              {testing ? 'Testing…' : 'Test connection'}
+            <button type="button" className="button" onClick={test} disabled={testing || !s.apiKey || !s.userId}>
+              {testing ? 'Checking…' : found.length ? 'Refresh libraries' : 'Test connection & find libraries'}
             </button>
             <button type="submit" className="button primary">Save &amp; sync</button>
           </div>
           {status && <p className={status.ok === true ? 'ok' : status.ok === 'warn' ? 'warn' : 'error'} role="status">{status.msg}</p>}
+          {found.length > 0 && (
+            <fieldset>
+              <legend>Libraries to include</legend>
+              <ul className="lib-list">
+                {found.map((l) => (
+                  <li key={l.id}>
+                    <label>
+                      <input type="checkbox" checked={chosen.includes(l.id)} onChange={(e) => toggleLib(l.id, e.target.checked)} />
+                      {l.name}
+                      <span className="muted small">{l.canWrite ? '· read & write' : '· read only'}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <span className="muted small">Your stats combine every library you tick. A paper that's in more than one library counts once.</span>
+            </fieldset>
+          )}
         </form>
       </section>
 

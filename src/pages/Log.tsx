@@ -14,7 +14,6 @@ const SOURCE_LABEL = {
 
 export function Log({ d, settings, onSetDate }: { d: Derived; settings: Settings; onSetDate: (key: string, iso: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const gid = settings.libraryType === 'group' ? settings.groupId : undefined;
   if (!d.reads.length) return <Empty>No papers read yet.</Empty>;
 
   const groups = new Map<string, ReadEvent[]>();
@@ -37,7 +36,7 @@ export function Log({ d, settings, onSetDate }: { d: Derived; settings: Settings
           </h3>
           <ul className="papers">
             {rs.map((r) => (
-              <PaperRow key={r.paper.key} p={r.paper} groupId={gid} demo={settings.demo} actions={<UnmarkButton paperKey={r.paper.key} />}
+              <PaperRow key={r.paper.key} p={r.paper} demo={settings.demo} actions={<UnmarkButton paperKeys={r.readCopies} />}
                 right={
                   <>
                     <div className="xp-text">+{r.xp.total} XP</div>

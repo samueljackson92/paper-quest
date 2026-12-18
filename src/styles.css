@@ -264,3 +264,6 @@ legend { font-weight: 500; font-size: 0.9rem; padding: 0 4px; }
 .unmark { color: var(--text-2); }
 .toast-action { margin-left: auto; padding: 4px 10px; font-size: 0.85rem; }
 .warn { color: var(--flame); margin: 0; }
+.lib-chip { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; font-size: 0.75rem; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.lib-list { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 4px; }
+.lib-list label { display: flex; gap: 8px; align-items: center; font-weight: 400; }

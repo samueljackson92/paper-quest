@@ -5,6 +5,7 @@ import {
   type LevelInfo, type PaperXP, type StreakInfo, type WeekStreakInfo,
 } from './game';
 import { annotationsByPaper, paperKeyFor } from './readEvents';
+import { workId } from './merge';
 
 export interface ReadEvent {
   paper: Paper;
@@ -13,6 +14,8 @@ export interface ReadEvent {
   source: LedgerSource;
   xp: PaperXP;
   waitedDays: number;
+  /** Keys of every copy carrying a read tag (Unmark clears them all). */
+  readCopies: string[];
 }
 
 export interface DayActivity {
@@ -69,27 +72,59 @@ export interface DeriveOptions {
   weekStart: 0 | 1;
   excludeTypes: string[];
   now?: Date;
+  /** Library ids in order of preference for which copy of a duplicated paper to show. */
+  preferLibs?: string[];
 }
 
 export function derive(cache: Cache, ledger: Ledger, opts: DeriveOptions): Derived {
   const now = opts.now ?? new Date();
   const exclude = new Set(opts.excludeTypes);
   const inScope = (p: Paper) => !exclude.has(p.itemType);
-  const papers = Object.values(cache.papers).filter(inScope);
 
-  /* reads */
+  /* group copies of the same paper (across libraries) into works */
+  const works = new Map<string, Paper[]>();
+  const workOf = new Map<string, string>();
+  for (const p of Object.values(cache.papers)) {
+    if (!inScope(p)) continue;
+    const w = workId(p);
+    workOf.set(p.key, w);
+    let copies = works.get(w);
+    if (!copies) works.set(w, (copies = []));
+    copies.push(p);
+  }
+  const order = opts.preferLibs ?? [];
+  const rank = (p: Paper) => {
+    const i = p.lib ? order.indexOf(p.lib) : 0;
+    return i < 0 ? order.length : i;
+  };
+
+  /* one representative paper per work; a work is read if any copy is */
+  const papers: Paper[] = [];
   const reads: ReadEvent[] = [];
-  for (const [key, entry] of Object.entries(ledger)) {
-    const p = cache.papers[key];
-    if (!p || !inScope(p)) continue;
+  const readKeys = new Set<string>();
+  for (const copies of works.values()) {
+    copies.sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key));
+    const readCopies = copies.filter((c) => ledger[c.key]).sort((a, b) => ledger[a.key].date.localeCompare(ledger[b.key].date));
+    const base = readCopies[0] ?? copies[0];
+    const rep: Paper = copies.length === 1 ? base : {
+      ...base,
+      dateAdded: copies.reduce((m, c) => (c.dateAdded < m ? c.dateAdded : m), base.dateAdded),
+      collections: [...new Set(copies.flatMap((c) => c.collections))],
+      tags: [...new Set(copies.flatMap((c) => c.tags))],
+    };
+    rep.inLibs = [...new Set(copies.map((c) => c.lib).filter((l): l is string => !!l))];
+    papers.push(rep);
+    if (!readCopies.length) continue;
+    const entry = ledger[base.key];
     const date = new Date(entry.date);
     reads.push({
-      paper: p, date, day: dayKey(date), source: entry.source,
-      xp: paperXP(p, date), waitedDays: Math.max(0, daysBetween(new Date(p.dateAdded), date)),
+      paper: rep, date, day: dayKey(date), source: entry.source,
+      xp: paperXP(rep, date), waitedDays: Math.max(0, daysBetween(new Date(rep.dateAdded), date)),
+      readCopies: readCopies.map((c) => c.key),
     });
+    for (const c of copies) readKeys.add(c.key);
   }
   reads.sort((a, b) => b.date.getTime() - a.date.getTime());
-  const readKeys = new Set(reads.map((r) => r.paper.key));
 
   /* activity + XP */
   const activity = new Map<string, DayActivity>();
@@ -115,12 +150,13 @@ export function derive(cache: Cache, ledger: Ledger, opts: DeriveOptions): Deriv
     annotationDates.push(d);
     const day = dayKey(d);
     act(day).annotations++;
-    bump(perPaperDay, `${pk}|${day}`);
+    // Cap per work, so highlights on two copies of the same paper don't double-count.
+    bump(perPaperDay, `${workOf.get(pk) ?? pk}|${day}`);
   }
   let annotationXPTotal = 0;
   for (const [k, count] of perPaperDay) {
     const xp = annotationXP(count);
-    act(k.split('|')[1]).xp += xp;
+    act(k.slice(k.lastIndexOf('|') + 1)).xp += xp;
     annotationXPTotal += xp;
   }
   totalXP += annotationXPTotal;

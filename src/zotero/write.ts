@@ -20,6 +20,7 @@ export interface WriteResult {
  */
 export async function setReadTag(
   s: Settings,
+  libId: string,
   itemKey: string,
   read: boolean,
   fetchImpl: typeof fetch = fetch,
@@ -27,7 +28,7 @@ export async function setReadTag(
   const readTags = readTagList(s);
   if (!readTags.length) throw new Error('Set a read tag in Settings first.');
   const firstTag = s.readTags.split(',').map((t) => t.trim()).find(Boolean)!;
-  const path = `${libraryPrefix(s)}/items/${itemKey}`;
+  const path = `${libraryPrefix(libId)}/items/${itemKey}`;
 
   for (let attempt = 0; ; attempt++) {
     const { data: item } = await zfetch<{ version: number; data: { tags?: ZTag[]; dateModified?: string } }>(path, s.apiKey, {}, fetchImpl);

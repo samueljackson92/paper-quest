@@ -2,13 +2,12 @@ import type { Settings } from '../types';
 
 const BASE = 'https://api.zotero.org';
 
-export function libraryPrefix(s: Settings): string {
-  return s.libraryType === 'group' ? `/groups/${s.groupId.trim()}` : `/users/${s.userId.trim()}`;
-}
+/** API path prefix for a library id such as "users/123" or "groups/456". */
+export const libraryPrefix = (libId: string) => `/${libId}`;
 
-export function libraryId(s: Settings): string {
-  if (s.demo) return 'demo';
-  return libraryPrefix(s).slice(1);
+/** Storage namespace for this account: the user's own library id. */
+export function accountId(s: Settings): string {
+  return s.demo ? 'demo' : `users/${s.userId.trim()}`;
 }
 
 export class ZoteroError extends Error {
@@ -84,25 +83,20 @@ export interface KeyInfo {
   access: { user?: Perm; groups?: Record<string, Perm> };
 }
 
-/** Whether a key's permissions allow writing to the configured library. */
-export function canWriteFrom(info: KeyInfo, s: Settings): boolean {
-  if (s.libraryType === 'user') return !!info.access?.user?.write;
+function permFor(info: KeyInfo, libId: string): Perm | undefined {
+  if (libId.startsWith('users/')) return info.access?.user;
   const g = info.access?.groups ?? {};
-  const perm = g[s.groupId.trim()] ?? g.all;
-  return !!perm?.write;
+  return g[libId.slice('groups/'.length)] ?? g.all;
 }
 
-export async function getKeyAccess(s: Settings, fetchImpl: typeof fetch = fetch): Promise<{ username: string; canWrite: boolean; info: KeyInfo }> {
+/** Whether a key may read / write a library ("users/1" or "groups/2"). */
+export const canReadFrom = (info: KeyInfo, libId: string) => !!permFor(info, libId)?.library;
+export const canWriteFrom = (info: KeyInfo, libId: string) => !!permFor(info, libId)?.write;
+
+export async function getKeyInfo(s: Settings, fetchImpl: typeof fetch = fetch): Promise<KeyInfo> {
   const { data } = await zfetch<KeyInfo>('/keys/current', s.apiKey, {}, fetchImpl);
-  return { username: data.username, canWrite: canWriteFrom(data, s), info: data };
-}
-
-export async function testConnection(s: Settings, fetchImpl: typeof fetch = fetch): Promise<{ username: string; canWrite: boolean }> {
-  const { username, canWrite, info } = await getKeyAccess(s, fetchImpl);
-  if (s.libraryType === 'user' && String(info.userID) !== s.userId.trim()) {
-    throw new Error(`This key belongs to user ID ${info.userID}, not ${s.userId}.`);
+  if (String(data.userID) !== s.userId.trim()) {
+    throw new Error(`This key belongs to user ID ${data.userID}, not ${s.userId.trim()}.`);
   }
-  // Check the library itself is readable.
-  await zfetch(libraryPrefix(s) + '/items/top', s.apiKey, { limit: 1 }, fetchImpl);
-  return { username, canWrite };
+  return data;
 }

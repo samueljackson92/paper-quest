@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { Derived } from '../model/stats';
 import type { Cache, Paper, Settings } from '../types';
 import { paperXP } from '../model/game';
 import { dayKey, relativeDay } from '../model/dates';
-import { PaperRow } from '../components/PaperRow';
+import { LibrariesCtx, PaperRow } from '../components/PaperRow';
 import { Empty } from '../components/Bits';
 import { MarkReadButton } from '../components/ReadButtons';
 
@@ -27,10 +27,11 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
   const [q, setQ] = useState('');
   const [collection, setCollection] = useState('');
   const [tag, setTag] = useState('');
+  const [library, setLibrary] = useState('');
+  const libs = useContext(LibrariesCtx);
   const [rolled, setRolled] = useState<Paper | null>(null);
   const [rolling, setRolling] = useState(false);
   const [shown, setShown] = useState(50);
-  const gid = settings.libraryType === 'group' ? settings.groupId : undefined;
 
   const tags = useMemo(() => {
     const s = new Set<string>();
@@ -43,12 +44,13 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
     let xs = d.backlog.filter((p) =>
       (!collection || p.collections.includes(collection)) &&
       (!tag || p.tags.includes(tag)) &&
+      (!library || (p.inLibs ?? []).includes(library)) &&
       (!ql || p.title.toLowerCase().includes(ql) || p.creators.join(' ').toLowerCase().includes(ql)));
     if (sort === 'newest') xs = [...xs].reverse();
     if (sort === 'xp') xs = [...xs].sort((a, b) => paperXP(b, d.now).total - paperXP(a, d.now).total);
     if (sort === 'title') xs = [...xs].sort((a, b) => a.title.localeCompare(b.title));
     return xs;
-  }, [d, sort, q, collection, tag]);
+  }, [d, sort, q, collection, tag, library]);
 
   const roll = () => {
     if (!list.length) return;
@@ -74,14 +76,14 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
         <button className="button primary" onClick={roll} disabled={!list.length || rolling}>🎲 Roll</button>
         {rolled && (
           <ul className={`papers ${rolling ? 'rolling' : 'rolled'}`}>
-            <PaperRow p={rolled} groupId={gid} demo={settings.demo} actions={d.readKeys.has(rolled.key) ? <span className="ok small">✓ Read</span> : <MarkReadButton paperKey={rolled.key} />} right={<div className="xp-text">+{paperXP(rolled, d.now).total} XP</div>} />
+            <PaperRow p={rolled} demo={settings.demo} actions={d.readKeys.has(rolled.key) ? <span className="ok small">✓ Read</span> : <MarkReadButton paperKey={rolled.key} />} right={<div className="xp-text">+{paperXP(rolled, d.now).total} XP</div>} />
           </ul>
         )}
       </section>
       <section className="card">
         <h2>Paper of the day</h2>
         {potd ? (
-          <ul className="papers"><PaperRow p={potd} groupId={gid} demo={settings.demo} actions={<MarkReadButton paperKey={potd.key} />} right={<div className="xp-text">+{paperXP(potd, d.now).total} XP</div>} /></ul>
+          <ul className="papers"><PaperRow p={potd} demo={settings.demo} actions={<MarkReadButton paperKey={potd.key} />} right={<div className="xp-text">+{paperXP(potd, d.now).total} XP</div>} /></ul>
         ) : <Empty>Nothing left to read!</Empty>}
         <p className="muted small">A new pick every day. {old} backlog paper{old === 1 ? '' : 's'} carry a bonus for being older than 30 days.</p>
       </section>
@@ -91,6 +93,12 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
           <h2>Backlog <span className="muted">({list.length}{list.length !== d.backlog.length ? ` of ${d.backlog.length}` : ''})</span></h2>
           <div className="filters">
             <input type="search" placeholder="Search title or author" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+            {libs.length > 1 && (
+              <select value={library} onChange={(e) => setLibrary(e.target.value)} aria-label="Library">
+                <option value="">All libraries</option>
+                {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+            )}
             {Object.keys(cache.collections).length > 0 && (
               <select value={collection} onChange={(e) => setCollection(e.target.value)} aria-label="Collection">
                 <option value="">All collections</option>
@@ -116,7 +124,7 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
             {list.slice(0, shown).map((p) => {
               const xp = paperXP(p, d.now);
               return (
-                <PaperRow key={p.key} p={p} groupId={gid} demo={settings.demo} actions={<MarkReadButton paperKey={p.key} />}
+                <PaperRow key={p.key} p={p} demo={settings.demo} actions={<MarkReadButton paperKey={p.key} />}
                   right={<>
                     <div className="xp-text" title={`Base ${xp.base} + length ${xp.length} + backlog ${xp.backlog}`}>+{xp.total} XP</div>
                     <div className="muted small">added {relativeDay(new Date(p.dateAdded), d.now)}</div>

@@ -1,15 +1,15 @@
 import { createContext, useContext, useState } from 'react';
 
 export interface ReadActions {
-  canWrite: boolean;
-  whyNot: string;
+  /** Why this paper can't be changed, or '' if it can. */
+  whyNot: (key: string) => string;
   markRead: (key: string) => Promise<void>;
-  unmarkRead: (key: string) => Promise<void>;
+  /** Clears the read tag from every listed copy of the paper. */
+  unmarkRead: (keys: string[]) => Promise<void>;
 }
 
 export const ReadCtx = createContext<ReadActions>({
-  canWrite: false,
-  whyNot: '',
+  whyNot: () => '',
   markRead: async () => {},
   unmarkRead: async () => {},
 });
@@ -30,11 +30,12 @@ function useBusy() {
 export function MarkReadButton({ paperKey }: { paperKey: string }) {
   const a = useContext(ReadCtx);
   const [busy, run] = useBusy();
+  const why = a.whyNot(paperKey);
   return (
     <button
       className="link mark-read"
-      disabled={!a.canWrite || busy}
-      title={a.canWrite ? 'Add the read tag to this item in Zotero' : a.whyNot}
+      disabled={!!why || busy}
+      title={why || 'Add the read tag to this item in Zotero'}
       onClick={() => run(() => a.markRead(paperKey))}
     >
       {busy ? 'Saving…' : '✓ Mark read'}
@@ -42,15 +43,16 @@ export function MarkReadButton({ paperKey }: { paperKey: string }) {
   );
 }
 
-export function UnmarkButton({ paperKey }: { paperKey: string }) {
+export function UnmarkButton({ paperKeys }: { paperKeys: string[] }) {
   const a = useContext(ReadCtx);
   const [busy, run] = useBusy();
+  const why = paperKeys.map(a.whyNot).find(Boolean) ?? '';
   return (
     <button
       className="link unmark"
-      disabled={!a.canWrite || busy}
-      title={a.canWrite ? 'Remove the read tag from this item in Zotero' : a.whyNot}
-      onClick={() => run(() => a.unmarkRead(paperKey))}
+      disabled={!!why || busy}
+      title={why || 'Remove the read tag from this item in Zotero'}
+      onClick={() => run(() => a.unmarkRead(paperKeys))}
     >
       {busy ? 'Saving…' : 'Unmark'}
     </button>

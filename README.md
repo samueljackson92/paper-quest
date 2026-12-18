@@ -15,6 +15,8 @@ There is no backend. The app runs in your browser and talks directly to `api.zot
   - You can correct any date on the **Log** page.
   - To move your history to another browser, use **Settings → Export / Import progress**.
 
+- **Several libraries:** sync your own library and any of your Zotero groups together. In Settings, press **Test connection & find libraries** and tick the ones to include. Stats, streaks and the backlog combine them. A paper that's in more than one library (matched by DOI, or else by title and year) counts once, and its row shows which libraries hold it.
+
 ### XP and streaks
 
 | Action | XP |
@@ -31,7 +33,7 @@ There is no backend. The app runs in your browser and talks directly to `api.zot
 ## Setup
 
 1. Go to <https://www.zotero.org/settings/keys>. Note your **user ID** and create a private key with **Allow library access** and **Allow write access**. For a group library, also set **Default group permissions** to **Read/Write**. Write access is needed for **Mark read**; the site only ever adds or removes your read tag. A read-only key still works, but the Mark read buttons are disabled.
-2. Open the app, paste the user ID and key, and press **Save & sync**. Group libraries work too.
+2. Open the app, paste the user ID and key, press **Test connection & find libraries**, tick your library and any groups, then press **Save & sync**.
 
 Your key stays in your browser's `localStorage`.
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { derive } from './stats';
 import { badgeStatuses } from './badges';
 import { makeDemo } from './demo';
+import { mergeCaches } from './merge';
 import { emptyCache, type Paper } from '../types';
 
 const now = new Date(2026, 11, 18, 15); // Friday
@@ -38,8 +39,15 @@ describe('derive', () => {
   });
 
   it('handles the demo library without errors', () => {
-    const { cache, ledger } = makeDemo(now);
-    const d = derive(cache, ledger, { readTags: ['read'], weekStart: 1, excludeTypes: [], now });
+    const { caches, ledger } = makeDemo(now);
+    const merged = mergeCaches([
+      { lib: { id: 'users/0', name: 'Me', canWrite: true }, cache: caches['users/0'] },
+      { lib: { id: 'groups/1', name: 'Lab', canWrite: true }, cache: caches['groups/1'] },
+    ]);
+    const d = derive(merged, ledger, { readTags: ['read'], weekStart: 1, excludeTypes: [], now });
+    // 10 lab papers duplicate My Library papers and are merged
+    expect(d.libraryCount).toBe(Object.keys(merged.papers).length - 10);
+    expect(d.backlog.some((p) => p.inLibs?.length === 2)).toBe(true);
     expect(d.reads.length).toBeGreaterThan(50);
     expect(d.streak.current).toBeGreaterThanOrEqual(12);
     expect(d.streak.activeToday).toBe(true);

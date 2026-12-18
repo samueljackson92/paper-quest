@@ -1,6 +1,7 @@
-import type { Annotation, Cache, Ledger, Paper, Settings } from '../types';
+import type { Annotation, Cache, Ledger, Library, Paper, Settings } from '../types';
 import { libraryPrefix, zfetch } from './api';
 import { updateLedger } from '../model/readEvents';
+import { emptyCache } from '../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface ZItem {
@@ -78,6 +79,7 @@ export function toPaper(it: ZItem): Paper {
       undefined,
     numPages,
     url: d.url || (d.DOI ? `https://doi.org/${d.DOI}` : undefined),
+    doi: d.DOI || (typeof d.extra === 'string' ? d.extra.match(/^DOI:\s*(\S+)/im)?.[1] : undefined) || undefined,
     collections: d.collections ?? [],
   };
 }
@@ -112,12 +114,15 @@ export interface SyncProgress {
 export interface SyncResult {
   cache: Cache;
   ledger: Ledger;
+  /** Ledger keys ("<lib>:<itemKey>") of papers that gained a read tag since the last sync. */
   newlyRead: string[];
   changed: number;
 }
 
+/** Incrementally sync one library and reconcile its entries in the (account-wide) ledger. */
 export async function sync(
   s: Settings,
+  libId: string,
   prevCache: Cache,
   prevLedger: Ledger,
   onProgress: (p: SyncProgress) => void = () => {},
@@ -125,7 +130,7 @@ export async function sync(
 ): Promise<SyncResult> {
   const cache: Cache = structuredClone(prevCache);
   const since = cache.libraryVersion || 0;
-  const prefix = libraryPrefix(s);
+  const prefix = libraryPrefix(libId);
 
   if (since > 0) {
     onProgress({ phase: 'Checking deletions', done: 0, total: 1 });
@@ -155,8 +160,43 @@ export async function sync(
   cache.libraryVersion = Math.max(version, since);
   cache.lastSync = new Date().toISOString();
 
-  const { ledger, newlyRead } = updateLedger(prevLedger, cache, readTagList(s), since === 0);
+  const { ledger, newlyRead } = updateLedger(prevLedger, cache, readTagList(s), since === 0, libId);
   return { cache, ledger, newlyRead, changed: items.length };
+}
+
+export interface SyncAllResult {
+  caches: Record<string, Cache>;
+  ledger: Ledger;
+  newlyRead: string[];
+  errors: { lib: Library; message: string }[];
+}
+
+/** Sync each library in turn. One library failing doesn't stop the others. */
+export async function syncAll(
+  s: Settings,
+  libs: Library[],
+  prevCaches: Record<string, Cache>,
+  prevLedger: Ledger,
+  onProgress: (p: SyncProgress) => void = () => {},
+  fetchImpl: typeof fetch = fetch,
+): Promise<SyncAllResult> {
+  const caches = { ...prevCaches };
+  let ledger = prevLedger;
+  const newlyRead: string[] = [];
+  const errors: SyncAllResult['errors'] = [];
+  for (const lib of libs) {
+    const label = libs.length > 1 ? `${lib.name} · ` : '';
+    try {
+      const res = await sync(s, lib.id, caches[lib.id] ?? emptyCache(), ledger,
+        (p) => onProgress({ ...p, phase: label + p.phase }), fetchImpl);
+      caches[lib.id] = res.cache;
+      ledger = res.ledger;
+      newlyRead.push(...res.newlyRead);
+    } catch (e) {
+      errors.push({ lib, message: (e as Error).message });
+    }
+  }
+  return { caches, ledger, newlyRead, errors };
 }
 
 export function readTagList(s: Settings): string[] {
