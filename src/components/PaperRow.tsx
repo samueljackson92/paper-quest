@@ -10,7 +10,7 @@ export function authorLine(p: Paper) {
   return [who, p.venue, p.year].filter(Boolean).join(' · ');
 }
 
-export function PaperRow({ p, right, groupId, demo }: { p: Paper; right?: React.ReactNode; groupId?: string; demo?: boolean }) {
+export function PaperRow({ p, right, actions, groupId, demo }: { p: Paper; right?: React.ReactNode; actions?: React.ReactNode; groupId?: string; demo?: boolean }) {
   return (
     <li className="paper">
       <div className="paper-main">
@@ -19,6 +19,7 @@ export function PaperRow({ p, right, groupId, demo }: { p: Paper; right?: React.
         <div className="paper-links small">
           {!demo && <a href={zoteroLink(p, groupId)}>Open in Zotero</a>}
           {p.url && <a href={p.url} target="_blank" rel="noreferrer">Web ↗</a>}
+          {actions}
         </div>
       </div>
       {right && <div className="paper-right">{right}</div>}

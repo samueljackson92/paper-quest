@@ -8,9 +8,9 @@ There is no backend. The app runs in your browser and talks directly to `api.zot
 
 ## How it works
 
-- **Finishing a paper:** tag it `read` in Zotero. You can change the tag, or use several, in Settings.
+- **Finishing a paper:** press **✓ Mark read** on the site (Backlog, Paper of the day, or the dice roll), and the site adds the `read` tag to the item in Zotero. Or tag it `read` in Zotero yourself. You can change the tag, or use several, in Settings. Misclicked? Use **Undo** on the toast, or **Unmark** on the Log page.
 - **Annotations:** highlights and notes in Zotero's PDF reader count as reading activity. They keep your streak alive and earn XP.
-- **Read dates:** Zotero has no "date read" field, and the app uses a read-only key. So the first time a sync sees a newly tagged paper, the app stamps it with that item's modification time and stores the date in your browser (IndexedDB). Editing the item later does not move the date.
+- **Read dates:** Zotero has no "date read" field. Papers you mark on the site are dated at that moment. For papers you tag in Zotero yourself, the first time a sync sees a newly tagged paper, the app stamps it with that item's modification time and stores the date in your browser (IndexedDB). Editing the item later does not move the date.
   - Papers that were already tagged before your first sync get an approximate date (shown with ≈). It comes from their last edit or last annotation, whichever is earlier.
   - You can correct any date on the **Log** page.
   - To move your history to another browser, use **Settings → Export / Import progress**.
@@ -30,7 +30,7 @@ There is no backend. The app runs in your browser and talks directly to `api.zot
 
 ## Setup
 
-1. Go to <https://www.zotero.org/settings/keys>. Note your **user ID** and create a private key with **read-only library access**.
+1. Go to <https://www.zotero.org/settings/keys>. Note your **user ID** and create a private key with **Allow library access** and **Allow write access**. For a group library, also set **Default group permissions** to **Read/Write**. Write access is needed for **Mark read**; the site only ever adds or removes your read tag. A read-only key still works, but the Mark read buttons are disabled.
 2. Open the app, paste the user ID and key, and press **Save & sync**. Group libraries work too.
 
 Your key stays in your browser's `localStorage`.

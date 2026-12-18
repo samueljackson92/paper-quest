@@ -5,6 +5,7 @@ import { paperXP } from '../model/game';
 import { dayKey, relativeDay } from '../model/dates';
 import { PaperRow } from '../components/PaperRow';
 import { Empty } from '../components/Bits';
+import { MarkReadButton } from '../components/ReadButtons';
 
 function hash(s: string) {
   let h = 2166136261;
@@ -73,14 +74,14 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
         <button className="button primary" onClick={roll} disabled={!list.length || rolling}>🎲 Roll</button>
         {rolled && (
           <ul className={`papers ${rolling ? 'rolling' : 'rolled'}`}>
-            <PaperRow p={rolled} groupId={gid} demo={settings.demo} right={<div className="xp-text">+{paperXP(rolled, d.now).total} XP</div>} />
+            <PaperRow p={rolled} groupId={gid} demo={settings.demo} actions={d.readKeys.has(rolled.key) ? <span className="ok small">✓ Read</span> : <MarkReadButton paperKey={rolled.key} />} right={<div className="xp-text">+{paperXP(rolled, d.now).total} XP</div>} />
           </ul>
         )}
       </section>
       <section className="card">
         <h2>Paper of the day</h2>
         {potd ? (
-          <ul className="papers"><PaperRow p={potd} groupId={gid} demo={settings.demo} right={<div className="xp-text">+{paperXP(potd, d.now).total} XP</div>} /></ul>
+          <ul className="papers"><PaperRow p={potd} groupId={gid} demo={settings.demo} actions={<MarkReadButton paperKey={potd.key} />} right={<div className="xp-text">+{paperXP(potd, d.now).total} XP</div>} /></ul>
         ) : <Empty>Nothing left to read!</Empty>}
         <p className="muted small">A new pick every day. {old} backlog paper{old === 1 ? '' : 's'} carry a bonus for being older than 30 days.</p>
       </section>
@@ -115,7 +116,7 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
             {list.slice(0, shown).map((p) => {
               const xp = paperXP(p, d.now);
               return (
-                <PaperRow key={p.key} p={p} groupId={gid} demo={settings.demo}
+                <PaperRow key={p.key} p={p} groupId={gid} demo={settings.demo} actions={<MarkReadButton paperKey={p.key} />}
                   right={<>
                     <div className="xp-text" title={`Base ${xp.base} + length ${xp.length} + backlog ${xp.backlog}`}>+{xp.total} XP</div>
                     <div className="muted small">added {relativeDay(new Date(p.dateAdded), d.now)}</div>

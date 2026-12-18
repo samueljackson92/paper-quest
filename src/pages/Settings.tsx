@@ -15,7 +15,7 @@ interface Props {
 
 export function Settings({ settings, cache, ledger, onSave, onImport, onResync, onReset, connectOnly }: Props) {
   const [s, setS] = useState<S>(settings);
-  const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean | 'warn'; msg: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof S>(k: K, v: S[K]) => setS((p) => ({ ...p, [k]: v }));
@@ -30,8 +30,10 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
     setTesting(true);
     setStatus(null);
     try {
-      const user = await testConnection(s);
-      setStatus({ ok: true, msg: `Connected as ${user}.` });
+      const { username, canWrite } = await testConnection(s);
+      setStatus(canWrite
+        ? { ok: true, msg: `Connected as ${username}. ✓ can read · ✓ can write` }
+        : { ok: 'warn', msg: `Connected as ${username}. ✓ can read · ✗ can't write. You'll need a key with write access to mark papers as read here.` });
     } catch (e) {
       setStatus({ ok: false, msg: (e as Error).message });
     } finally {
@@ -67,7 +69,7 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
         <h2>Connect your Zotero library</h2>
         <ol className="small steps">
           <li>Go to <a href="https://www.zotero.org/settings/keys" target="_blank" rel="noreferrer">zotero.org/settings/keys</a>. Your <strong>user ID</strong> is shown at the top.</li>
-          <li>Click <em>Create new private key</em>. Tick <em>Allow library access</em> only (read-only is enough), then save it.</li>
+          <li>Click <em>Create new private key</em>. Tick <em>Allow library access</em> and <em>Allow write access</em>. For a group library, also set <em>Default group permissions</em> to <em>Read/Write</em>. Save the key.</li>
           <li>Paste both values below.</li>
         </ol>
         <form
@@ -99,7 +101,7 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
             <input type="password" autoComplete="off" value={s.apiKey} onChange={(e) => set('apiKey', e.target.value)} required />
           </label>
           <p className="muted small">
-            Your key is stored only in this browser's local storage. It is sent only to api.zotero.org. This site has no server.
+            Write access lets you mark papers as read here: the site adds your read tag to the item in Zotero and never changes anything else. Your key is stored only in this browser's local storage and is sent only to api.zotero.org. This site has no server.
           </p>
           <div className="row">
             <button type="button" className="button" onClick={test} disabled={testing || !s.apiKey}>
@@ -107,7 +109,7 @@ export function Settings({ settings, cache, ledger, onSave, onImport, onResync, 
             </button>
             <button type="submit" className="button primary">Save &amp; sync</button>
           </div>
-          {status && <p className={status.ok ? 'ok' : 'error'} role="status">{status.msg}</p>}
+          {status && <p className={status.ok === true ? 'ok' : status.ok === 'warn' ? 'warn' : 'error'} role="status">{status.msg}</p>}
         </form>
       </section>
 

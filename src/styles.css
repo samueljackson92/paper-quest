@@ -257,3 +257,10 @@ legend { font-weight: 500; font-size: 0.9rem; padding: 0 4px; }
 .welcome-points { list-style: none; padding: 0; display: grid; gap: 6px; margin: 0 0 16px; }
 .welcome .grid { grid-template-columns: 1fr; }
 .welcome .span-2 { grid-column: span 1; }
+
+/* mark read */
+.mark-read { font-weight: 600; }
+.mark-read:disabled, .unmark:disabled { color: var(--text-2); cursor: not-allowed; text-decoration: none; }
+.unmark { color: var(--text-2); }
+.toast-action { margin-left: auto; padding: 4px 10px; font-size: 0.85rem; }
+.warn { color: var(--flame); margin: 0; }

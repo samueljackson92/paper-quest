@@ -8,6 +8,7 @@ import { Heatmap } from '../components/Heatmap';
 import { StatCard, XPBar, Empty } from '../components/Bits';
 import { PaperRow } from '../components/PaperRow';
 import { paperOfTheDay } from './Backlog';
+import { MarkReadButton } from '../components/ReadButtons';
 
 function streakMessage(d: Derived) {
   const s = d.streak;
@@ -59,7 +60,7 @@ export function Dashboard({ d, settings, badges }: { d: Derived; settings: Setti
         <h2>Paper of the day</h2>
         {potd ? (
           <>
-            <ul className="papers"><PaperRow p={potd} groupId={gid} demo={settings.demo} /></ul>
+            <ul className="papers"><PaperRow p={potd} groupId={gid} demo={settings.demo} actions={<MarkReadButton paperKey={potd.key} />} /></ul>
             <p className="small">
               Worth <strong className="xp-text">+{paperXP(potd, d.now).total} XP</strong>
               {paperXP(potd, d.now).backlog > 0 && <> (includes a backlog bonus: it's been waiting {relativeDay(new Date(potd.dateAdded), d.now).replace(' ago', '')})</>}
@@ -91,7 +92,7 @@ export function Dashboard({ d, settings, badges }: { d: Derived; settings: Setti
         <h2>Recently read</h2>
         {recent.length === 0 ? (
           <Empty>
-            Nothing yet. Tag a paper <code>{settings.readTags.split(',')[0].trim()}</code> in Zotero, then press Sync.
+            Nothing yet. Press <strong>✓ Mark read</strong> on a paper in your <a href="#/backlog">Backlog</a>, or tag it <code>{settings.readTags.split(',')[0].trim()}</code> in Zotero and press Sync.
           </Empty>
         ) : (
           <ul className="papers">

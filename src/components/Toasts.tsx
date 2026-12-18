@@ -6,6 +6,7 @@ interface Toast {
   icon: string;
   title: string;
   body?: string;
+  action?: { label: string; onClick: () => void };
 }
 
 const Ctx = createContext<(t: Omit<Toast, 'id'>, celebrate?: boolean) => void>(() => {});
@@ -34,6 +35,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div className="toast-title">{t.title}</div>
               {t.body && <div className="small muted">{t.body}</div>}
             </div>
+            {t.action && (
+              <button
+                className="button toast-action"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  t.action!.onClick();
+                  setToasts((ts) => ts.filter((x) => x.id !== t.id));
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

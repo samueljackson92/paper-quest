@@ -5,7 +5,10 @@ import {
   clearAll, clearCache, isConfigured, loadCache, loadLedger, loadSeen, loadSettings,
   saveCache, saveLedger, saveSeen, saveSettings,
 } from './store/db';
-import { libraryId } from './zotero/api';
+import { getKeyAccess, libraryId } from './zotero/api';
+import { setReadTag } from './zotero/write';
+import { paperXP } from './model/game';
+import { ReadCtx, type ReadActions } from './components/ReadButtons';
 import { readTagList, sync, type SyncProgress } from './zotero/sync';
 import { updateLedger } from './model/readEvents';
 import { derive } from './model/stats';
@@ -58,6 +61,13 @@ export default function App() {
   const [, tick] = useState(0);
   const toast = useToast();
   const syncing = useRef(false);
+  const [access, setAccess] = useState<{ canWrite: boolean; whyNot: string }>({ canWrite: false, whyNot: 'Checking key permissions…' });
+
+  // Latest state for async actions (e.g. an Undo clicked several seconds after Mark read).
+  const cacheRef = useRef(cache);
+  const ledgerRef = useRef(ledger);
+  cacheRef.current = cache;
+  ledgerRef.current = ledger;
 
   const runSync = useCallback(async (s: S, c: Cache, l: Ledger) => {
     if (s.demo || syncing.current) return;
@@ -105,6 +115,27 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lib, configured, settings.demo]);
+
+  // Does the key allow writing tags?
+  useEffect(() => {
+    if (!configured) return;
+    if (settings.demo) {
+      setAccess({ canWrite: true, whyNot: '' });
+      return;
+    }
+    let cancelled = false;
+    setAccess({ canWrite: false, whyNot: 'Checking key permissions…' });
+    getKeyAccess(settings)
+      .then(({ canWrite }) => !cancelled && setAccess({
+        canWrite,
+        whyNot: canWrite ? '' : 'Your API key is read-only. Create a key with "Allow write access" and add it in Settings.',
+      }))
+      .catch((e) => !cancelled && setAccess({ canWrite: false, whyNot: `Couldn't check key permissions: ${(e as Error).message}` }));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lib, configured, settings.demo, settings.apiKey]);
 
   // Refresh "synced x ago" and catch day rollovers.
   useEffect(() => {
@@ -159,6 +190,66 @@ export default function App() {
     if (!settings.demo) saveLedger(lib, l);
   };
 
+  /** Apply a local change to cache + ledger and persist it (live mode only). */
+  const commit = (c: Cache, l: Ledger) => {
+    cacheRef.current = c;
+    ledgerRef.current = l;
+    setCache(c);
+    setLedger(l);
+    if (!settings.demo) {
+      saveCache(lib, c);
+      saveLedger(lib, l);
+    }
+  };
+
+  const readTagsLower = readTagList(settings);
+  const firstReadTag = settings.readTags.split(',').map((t) => t.trim()).find(Boolean) ?? 'read';
+
+  const setRead = async (key: string, read: boolean) => {
+    const c0 = cacheRef.current;
+    const l0 = ledgerRef.current;
+    const p = c0?.papers[key];
+    if (!c0 || !p) return;
+    const now = new Date().toISOString();
+    const tags = read ? [...p.tags, firstReadTag] : p.tags.filter((t) => !readTagsLower.includes(t.toLowerCase()));
+    const l1 = { ...l0 };
+    if (read) l1[key] = l0[key] ?? { date: now, source: 'detected' };
+    else delete l1[key];
+    // Optimistic update, rolled back if Zotero refuses.
+    commit({ ...c0, papers: { ...c0.papers, [key]: { ...p, tags, dateModified: now } } }, l1);
+    try {
+      if (!settings.demo) {
+        const res = await setReadTag(settings, key, read);
+        const c = cacheRef.current!;
+        commit({ ...c, papers: { ...c.papers, [key]: { ...c.papers[key], tags: res.tags, dateModified: res.dateModified ?? now } } }, ledgerRef.current);
+      }
+      if (read) {
+        toast({
+          icon: '📄',
+          title: `Paper finished! +${paperXP(p).total} XP`,
+          body: p.title,
+          action: { label: 'Undo', onClick: () => setRead(key, false) },
+        }, true);
+      } else {
+        toast({ icon: '↩️', title: 'Marked as unread', body: p.title });
+      }
+    } catch (e) {
+      const c = cacheRef.current!;
+      const l = { ...ledgerRef.current };
+      if (l0[key]) l[key] = l0[key];
+      else delete l[key];
+      commit({ ...c, papers: { ...c.papers, [key]: p } }, l);
+      toast({ icon: '⚠️', title: read ? "Couldn't mark as read" : "Couldn't unmark", body: (e as Error).message });
+    }
+  };
+
+  const readActions: ReadActions = {
+    canWrite: access.canWrite,
+    whyNot: access.whyNot,
+    markRead: (k) => setRead(k, true),
+    unmarkRead: (k) => setRead(k, false),
+  };
+
   const importLedger = (incoming: Ledger) => {
     const l = { ...ledger };
     for (const [k, e] of Object.entries(incoming)) {
@@ -176,6 +267,7 @@ export default function App() {
   const showBackfill = derived?.hasBackfill && !settings.demo && !localStorage.getItem(`pq.backfillNote:${lib}`);
 
   return (
+    <ReadCtx.Provider value={readActions}>
     <div className="app">
       <header className="topbar">
         <a href="#/" className="logo">📚 <span>Paper Quest</span></a>
@@ -241,6 +333,7 @@ export default function App() {
         Paper Quest runs entirely in your browser. Your data goes only to api.zotero.org.
       </footer>
     </div>
+    </ReadCtx.Provider>
   );
 }
 

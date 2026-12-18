@@ -4,6 +4,7 @@ import { dayKey, monthKey } from '../model/dates';
 import type { Settings } from '../types';
 import { PaperRow } from '../components/PaperRow';
 import { Empty } from '../components/Bits';
+import { UnmarkButton } from '../components/ReadButtons';
 
 const SOURCE_LABEL = {
   detected: 'Date recorded when the read tag appeared',
@@ -36,7 +37,7 @@ export function Log({ d, settings, onSetDate }: { d: Derived; settings: Settings
           </h3>
           <ul className="papers">
             {rs.map((r) => (
-              <PaperRow key={r.paper.key} p={r.paper} groupId={gid} demo={settings.demo}
+              <PaperRow key={r.paper.key} p={r.paper} groupId={gid} demo={settings.demo} actions={<UnmarkButton paperKey={r.paper.key} />}
                 right={
                   <>
                     <div className="xp-text">+{r.xp.total} XP</div>
