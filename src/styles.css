@@ -267,3 +267,4 @@ legend { font-weight: 500; font-size: 0.9rem; padding: 0 4px; }
 .lib-chip { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 99px; font-size: 0.75rem; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
 .lib-list { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 4px; }
 .lib-list label { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+.button.install { font-size: 0.85rem; padding: 5px 11px; background: var(--xp); border-color: var(--xp); color: #fff; }

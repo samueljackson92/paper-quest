@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { InstallButton } from '../pwa';
 
 export function Welcome({ onDemo, settingsForm }: { onDemo: () => void; settingsForm: ReactNode }) {
   return (
@@ -13,7 +14,10 @@ export function Welcome({ onDemo, settingsForm }: { onDemo: () => void; settings
           <li>🎲 <strong>Backlog nudges</strong>: a paper of the day and a dice roll for when you can't choose</li>
         </ul>
         <p className="muted small">How it works: when you finish a paper, press <strong>Mark read</strong> here or tag it <code>read</code> in Zotero yourself. Highlights and notes in Zotero's PDF reader count toward your streak too.</p>
-        <button className="button" onClick={onDemo}>👀 Try it with demo data</button>
+        <div className="row">
+          <button className="button" onClick={onDemo}>👀 Try it with demo data</button>
+          <InstallButton />
+        </div>
       </header>
       {settingsForm}
     </div>

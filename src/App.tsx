@@ -26,6 +26,7 @@ import { Badges } from './pages/Badges';
 import { Log } from './pages/Log';
 import { Settings } from './pages/Settings';
 import { Welcome } from './pages/Welcome';
+import { InstallButton } from './pwa';
 
 const ROUTES = [
   ['', 'Dashboard'],
@@ -337,6 +338,7 @@ export default function App() {
           ))}
         </nav>
         <div className="topbar-right">
+          <InstallButton />
           {derived && (
             <>
               <span className="chip" title="Daily streak">🔥 {derived.streak.current}</span>

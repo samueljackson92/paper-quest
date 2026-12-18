@@ -30,6 +30,10 @@ There is no backend. The app runs in your browser and talks directly to `api.zot
 - Levels follow the curve `100·n^1.5`.
 - There are 27 badges, listed in `src/model/badges.ts`.
 
+## Install as a desktop app
+
+Paper Quest is an installable web app (PWA). In Chrome or Edge, open the site and click **⬇ Install app** in the header, or the install icon at the right of the address bar. It then gets its own window, a dock/taskbar icon, and shortcuts to Backlog, Stats and Badges (right-click the icon). It opens offline too, showing your last-synced data.
+
 ## Setup
 
 1. Go to <https://www.zotero.org/settings/keys>. Note your **user ID** and create a private key with **Allow library access** and **Allow write access**. For a group library, also set **Default group permissions** to **Read/Write**. Write access is needed for **Mark read**; the site only ever adds or removes your read tag. A read-only key still works, but the Mark read buttons are disabled.
