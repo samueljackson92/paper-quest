@@ -1,7 +1,7 @@
 import type { Annotation, Cache, Ledger, Library, Paper, Settings } from '../types';
 import { libraryPrefix, zfetch } from './api';
 import { updateLedger } from '../model/readEvents';
-import { emptyCache } from '../types';
+import { CACHE_SCHEMA, emptyCache } from '../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface ZItem {
@@ -135,7 +135,8 @@ export async function sync(
   onProgress: (p: SyncProgress) => void = () => {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<SyncResult> {
-  const cache: Cache = structuredClone(prevCache);
+  // A cache from an older version of the app may be missing items it didn't understand: start over.
+  const cache: Cache = (prevCache.schema ?? 1) < CACHE_SCHEMA ? emptyCache() : structuredClone(prevCache);
   const since = cache.libraryVersion || 0;
   const prefix = libraryPrefix(libId);
 
@@ -165,6 +166,7 @@ export async function sync(
   );
   applyItems(cache, items);
   cache.libraryVersion = Math.max(version, since);
+  cache.schema = CACHE_SCHEMA;
   cache.lastSync = new Date().toISOString();
 
   const { ledger, newlyRead } = updateLedger(prevLedger, cache, readTagList(s), since === 0, libId);

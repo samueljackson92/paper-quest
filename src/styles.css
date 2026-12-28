@@ -271,3 +271,6 @@ legend { font-weight: 500; font-size: 0.9rem; padding: 0 4px; }
 .sync-table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
 .sync-table th, .sync-table td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .sync-table th { color: var(--text-2); font-weight: 500; }
+.lookup { display: grid; gap: 4px; max-width: 420px; margin: 8px 0; }
+.lookup-results { list-style: none; padding: 0; display: grid; gap: 8px; margin: 0 0 8px; }
+.lookup-results li { border-left: 3px solid var(--border); padding-left: 10px; }

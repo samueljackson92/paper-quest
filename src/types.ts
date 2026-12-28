@@ -35,7 +35,14 @@ export interface Annotation {
   kind: string;
 }
 
+/**
+ * Bump when the way Zotero items are turned into papers changes. A cache built with an older
+ * schema is re-downloaded in full, because incremental sync never re-sends unchanged items.
+ */
+export const CACHE_SCHEMA = 2;
+
 export interface Cache {
+  schema?: number;
   libraryVersion: number;
   lastSync?: string;
   papers: Record<string, Paper>;
@@ -65,6 +72,7 @@ export interface Settings {
 }
 
 export const emptyCache = (): Cache => ({
+  schema: CACHE_SCHEMA,
   libraryVersion: 0,
   papers: {},
   annotations: {},

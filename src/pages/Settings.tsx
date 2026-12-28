@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Cache, Ledger, Library, Settings as S } from '../types';
 import { discoverLibraries } from '../zotero/libraries';
+import { readTagList } from '../zotero/sync';
+import { workId } from '../model/merge';
 
 interface Props {
   settings: S;
@@ -80,6 +82,30 @@ export function Settings({ settings, libraries, onLibraries, cache, syncStatus, 
   };
 
   const isLive = !settings.demo;
+
+  // "Look up a paper": explain where a synced item ended up.
+  const [lookup, setLookup] = useState('');
+  const lookupResults = useMemo(() => {
+    const q = lookup.trim().toLowerCase();
+    if (q.length < 3 || !cache) return null;
+    const all = Object.values(cache.papers);
+    const readTags = readTagList(settings);
+    const libName = (id?: string) => libraries.find((l) => l.id === id)?.name ?? id ?? '';
+    return all
+      .filter((p) => p.title.toLowerCase().includes(q))
+      .slice(0, 10)
+      .map((p) => {
+        const copies = all.filter((o) => o.key !== p.key && workId(o) === workId(p));
+        const status = settings.excludeTypes.includes(p.itemType)
+          ? `hidden: the item type "${p.itemType}" is unticked under Item types to count`
+          : ledger[p.key] || p.tags.some((t) => readTags.includes(t.toLowerCase()))
+            ? 'read: it is in your Log, not the Backlog'
+            : copies.some((c) => ledger[c.key])
+              ? `read via its copy in ${libName(copies.find((c) => ledger[c.key])!.lib)}`
+              : 'unread: in the Backlog';
+        return { p, status, copies: copies.map((c) => libName(c.lib)) };
+      });
+  }, [lookup, cache, ledger, settings, libraries]);
 
   return (
     <div className="grid">
@@ -198,6 +224,28 @@ export function Settings({ settings, libraries, onLibraries, cache, syncStatus, 
                 </tbody>
               </table>
             ) : <p className="muted small">Not synced yet.</p>}
+            <label className="lookup">
+              <span className="small">Look up a paper by title</span>
+              <input type="search" value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Type at least 3 letters of the title" />
+            </label>
+            {lookupResults && (lookupResults.length === 0 ? (
+              <p className="warn small">
+                No synced paper matches "{lookup.trim()}". The sync hasn't received it. Check it's in one of the ticked libraries above, then press Sync. If it's still missing, use Full re-sync below.
+              </p>
+            ) : (
+              <ul className="lookup-results small">
+                {lookupResults.map(({ p, status, copies }) => (
+                  <li key={p.key}>
+                    <strong>{p.title}</strong>
+                    <div className="muted">
+                      {libraries.find((l) => l.id === p.lib)?.name ?? p.lib} · {p.itemType} · added {new Date(p.dateAdded).toLocaleString()}
+                      {copies.length > 0 && <> · also in {copies.join(', ')} (counted once)</>}
+                    </div>
+                    <div>{status}</div>
+                  </li>
+                ))}
+              </ul>
+            ))}
             <p className="muted small">
               The app syncs when it opens, when you switch back to it, and every 5 minutes while it's open. If a paper you just added isn't in the newest item above, press Sync. Papers count once even if they're in several libraries.
             </p>

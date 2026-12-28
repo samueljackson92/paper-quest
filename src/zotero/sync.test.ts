@@ -100,6 +100,23 @@ describe('sync robustness', () => {
   });
 });
 
+describe('cache schema', () => {
+  it('re-downloads a library cached by an older version of the app, keeping read dates', async () => {
+    const old = { libraryVersion: 50, papers: {}, annotations: {}, attachments: {}, collections: {} }; // no schema: v1
+    const ledger = { 'users/42:P1': { date: '2026-03-01T00:00:00Z', source: 'detected' as const } };
+    const { f, calls } = fakeZotero({ '/users/42': [
+      item('P1', { itemType: 'journalArticle', tags: [{ tag: 'read' }] }),
+      item('PDF', { itemType: 'attachment', contentType: 'application/pdf', title: 'skipped by v1.pdf' }),
+    ] }, 50);
+    const res = await sync(settings, 'users/42', old, ledger, () => {}, f);
+    expect(calls.some((c) => c.includes('/deleted'))).toBe(false); // full sync, not incremental
+    expect(calls.find((c) => c.includes('/items'))).toContain('since=0');
+    expect(Object.keys(res.cache.papers).sort()).toEqual(['P1', 'PDF']);
+    expect(res.ledger['users/42:P1'].date).toBe('2026-03-01T00:00:00Z');
+    expect(res.cache.schema).toBeGreaterThan(1);
+  });
+});
+
 describe('syncAll', () => {
   it('syncs each library into its own cache and one ledger; a failing library does not stop the rest', async () => {
     const { f } = fakeZotero({
