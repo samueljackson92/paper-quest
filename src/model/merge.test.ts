@@ -75,6 +75,16 @@ describe('derive across libraries', () => {
     expect(read.backlog.map((p) => p.key)).toEqual(['groups/7:Q']);
   });
 
+  it('records when the newest copy was added, so a paper just added to another library sorts as new', () => {
+    const m = mergeCaches([
+      { lib: ME, cache: cacheOf(paper('A', { doi: '10.1/n', dateAdded: '2026-12-27T09:00:00Z' })) },
+      { lib: LAB, cache: cacheOf(paper('Z', { doi: '10.1/n', dateAdded: '2024-05-01T09:00:00Z' })) },
+    ]);
+    const [p] = derive(m, {}, opts).backlog;
+    expect(p.dateAdded).toBe('2024-05-01T09:00:00Z'); // earliest: drives the backlog XP bonus
+    expect(p.latestAdded).toBe('2026-12-27T09:00:00Z'); // newest: drives "Newest first"
+  });
+
   it('caps annotation XP per paper, not per copy', () => {
     const a = cacheOf(paper('A', { doi: '10.1/z' }));
     const b = cacheOf(paper('Z', { doi: '10.1/z' }));

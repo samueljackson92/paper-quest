@@ -46,7 +46,7 @@ export function Backlog({ d, cache, settings }: { d: Derived; cache: Cache; sett
       (!tag || p.tags.includes(tag)) &&
       (!library || (p.inLibs ?? []).includes(library)) &&
       (!ql || p.title.toLowerCase().includes(ql) || p.creators.join(' ').toLowerCase().includes(ql)));
-    if (sort === 'newest') xs = [...xs].reverse();
+    if (sort === 'newest') xs = [...xs].sort((a, b) => (b.latestAdded ?? b.dateAdded).localeCompare(a.latestAdded ?? a.dateAdded));
     if (sort === 'xp') xs = [...xs].sort((a, b) => paperXP(b, d.now).total - paperXP(a, d.now).total);
     if (sort === 'title') xs = [...xs].sort((a, b) => a.title.localeCompare(b.title));
     return xs;

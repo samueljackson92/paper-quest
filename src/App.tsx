@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Cache, Ledger, Library, Settings as S } from './types';
+import type { Cache, Ledger, Library, Paper, Settings as S } from './types';
 import { emptyCache } from './types';
 import {
   DEMO_LIBS, clearAll, clearCache, isConfigured, loadCache, loadLedger, loadLibraries, loadSeen, loadSettings,
@@ -52,6 +52,9 @@ function useHash() {
 }
 
 const AUTO_SYNC_MS = 5 * 60_000;
+/** While the app is open: sync when it regains focus (if idle this long), and periodically. */
+const FOCUS_SYNC_MS = 60_000;
+const PERIODIC_SYNC_MS = 5 * 60_000;
 
 export default function App() {
   const [settings, setSettings] = useState<S>(loadSettings);
@@ -69,6 +72,9 @@ export default function App() {
   const [, tick] = useState(0);
   const toast = useToast();
   const syncing = useRef(false);
+  const lastSyncStart = useRef(0);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   // Latest state for async actions (e.g. an Undo clicked several seconds after Mark read).
   const cachesRef = useRef(caches);
@@ -86,6 +92,7 @@ export default function App() {
   const runSync = useCallback(async (s: S, c: Record<string, Cache>, l: Ledger) => {
     if (s.demo || syncing.current) return;
     syncing.current = true;
+    lastSyncStart.current = Date.now();
     setError('');
     setProgress({ phase: 'Connecting', done: 0, total: 0 });
     const acct = accountId(s);
@@ -160,6 +167,25 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account, configured, settings.demo, selectedKey]);
+
+  // Keep the library fresh while the app is open: on focus, and every few minutes while visible.
+  useEffect(() => {
+    if (!configured || settings.demo) return;
+    const maybeSync = (minGap: number) => {
+      if (document.visibilityState !== 'visible' || !cachesRef.current) return;
+      if (Date.now() - lastSyncStart.current < minGap) return;
+      runSync(settingsRef.current, cachesRef.current, ledgerRef.current);
+    };
+    const onFocus = () => maybeSync(FOCUS_SYNC_MS);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    const iv = setInterval(() => maybeSync(PERIODIC_SYNC_MS), PERIODIC_SYNC_MS);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+      clearInterval(iv);
+    };
+  }, [configured, settings.demo, runSync]);
 
   // Refresh "synced x ago" and catch day rollovers.
   useEffect(() => {
@@ -376,7 +402,12 @@ export default function App() {
         {!derived ? (
           <div className="loading">{progress ? `Syncing: ${progress.phase} ${progress.done}/${progress.total || '?'}` : 'Loading…'}</div>
         ) : page === 'settings' ? (
-          <Settings settings={settings} libraries={libraries} cache={merged} ledger={ledger} onSave={save} onImport={importLedger}
+          <Settings settings={settings} libraries={libraries} cache={merged} ledger={ledger}
+            syncStatus={activeLibs.filter((l) => caches?.[l.id]).map((l) => {
+              const c = caches![l.id];
+              const newest = Object.values(c.papers).reduce<Paper | undefined>((m, p) => (!m || p.dateAdded > m.dateAdded ? p : m), undefined);
+              return { name: l.name, papers: Object.keys(c.papers).length, lastSync: c.lastSync, version: c.libraryVersion, newest: newest && { title: newest.title, dateAdded: newest.dateAdded } };
+            })} onSave={save} onImport={importLedger}
             onLibraries={(found) => { setLibraries(found); setAccessChecked(true); saveLibraries(account, found); }}
             onResync={async () => {
               for (const id of selected) await clearCache(id);

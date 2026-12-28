@@ -113,6 +113,7 @@ export function derive(cache: Cache, ledger: Ledger, opts: DeriveOptions): Deriv
       tags: [...new Set(copies.flatMap((c) => c.tags))],
     };
     rep.inLibs = [...new Set(copies.map((c) => c.lib).filter((l): l is string => !!l))];
+    rep.latestAdded = copies.reduce((m, c) => (c.dateAdded > m ? c.dateAdded : m), base.dateAdded);
     papers.push(rep);
     if (!readCopies.length) continue;
     const entry = ledger[base.key];

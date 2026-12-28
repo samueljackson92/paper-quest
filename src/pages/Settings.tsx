@@ -8,6 +8,8 @@ interface Props {
   libraries: Library[];
   onLibraries?: (libs: Library[]) => void;
   cache: Cache | null;
+  /** Per-library sync status, for troubleshooting. */
+  syncStatus?: { name: string; papers: number; lastSync?: string; version: number; newest?: { title: string; dateAdded: string } }[];
   ledger: Ledger;
   onSave: (s: S) => void;
   onImport: (l: Ledger) => void;
@@ -16,7 +18,7 @@ interface Props {
   connectOnly?: boolean;
 }
 
-export function Settings({ settings, libraries, onLibraries, cache, ledger, onSave, onImport, onResync, onReset, connectOnly }: Props) {
+export function Settings({ settings, libraries, onLibraries, cache, syncStatus, ledger, onSave, onImport, onResync, onReset, connectOnly }: Props) {
   const [s, setS] = useState<S>(settings);
   const [status, setStatus] = useState<{ ok: boolean | 'warn'; msg: string } | null>(null);
   const [testing, setTesting] = useState(false);
@@ -180,6 +182,25 @@ export function Settings({ settings, libraries, onLibraries, cache, ledger, onSa
         </div>
         {isLive && (
           <>
+            <h3>Sync status</h3>
+            {syncStatus?.length ? (
+              <table className="sync-table small">
+                <thead><tr><th>Library</th><th>Papers</th><th>Newest item</th><th>Last synced</th></tr></thead>
+                <tbody>
+                  {syncStatus.map((l) => (
+                    <tr key={l.name}>
+                      <td>{l.name}</td>
+                      <td>{l.papers}</td>
+                      <td>{l.newest ? <><span title={l.newest.title}>{l.newest.title.length > 40 ? l.newest.title.slice(0, 40) + '…' : l.newest.title}</span><div className="muted">added {new Date(l.newest.dateAdded).toLocaleString()}</div></> : '–'}</td>
+                      <td>{l.lastSync ? new Date(l.lastSync).toLocaleString() : 'never'}<div className="muted">version {l.version}</div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="muted small">Not synced yet.</p>}
+            <p className="muted small">
+              The app syncs when it opens, when you switch back to it, and every 5 minutes while it's open. If a paper you just added isn't in the newest item above, press Sync. Papers count once even if they're in several libraries.
+            </p>
             <h3>Troubleshooting</h3>
             <div className="row">
               <button className="button" onClick={onResync}>Full re-sync</button>

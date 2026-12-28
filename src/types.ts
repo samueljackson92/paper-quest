@@ -17,6 +17,8 @@ export interface Paper {
   itemKey?: string;
   /** Every library holding a copy of this paper (after duplicate merging). */
   inLibs?: string[];
+  /** When the most recent copy was added (dateAdded is the earliest copy). */
+  latestAdded?: string;
 }
 
 export interface Library {

@@ -38,6 +38,7 @@ export async function zfetch<T>(
     if (wait > 0) await sleep(wait);
     const res = await fetchImpl(url.toString(), {
       method: init.method ?? 'GET',
+      cache: 'no-store', // never reuse a cached response: we need the library's current state
       headers: {
         'Zotero-API-Version': '3',
         'Zotero-API-Key': apiKey.trim(),

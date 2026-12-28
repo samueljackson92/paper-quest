@@ -71,6 +71,35 @@ describe('sync', () => {
   });
 });
 
+describe('sync robustness', () => {
+  it('pages to the end and finds the version even if the browser hides Total-Results / Last-Modified-Version', async () => {
+    const items = Array.from({ length: 230 }, (_, i) => ({ ...item(`P${i}`, { itemType: 'journalArticle', title: `T${i}` }), version: i + 1 }));
+    const f = (async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/collections')) return new Response('[]', { status: 200 });
+      const start = Number(url.searchParams.get('start'));
+      return new Response(JSON.stringify(items.slice(start, start + 100)), { status: 200 }); // no headers at all
+    }) as unknown as typeof fetch;
+    const res = await sync(settings, 'users/42', emptyCache(), {}, () => {}, f);
+    expect(Object.keys(res.cache.papers)).toHaveLength(230);
+    expect(res.cache.libraryVersion).toBe(230);
+  });
+
+  it('counts standalone PDFs as papers, and moves them under their parent once Zotero adds one', async () => {
+    const pdf = item('PDF1', { itemType: 'attachment', title: 'Smith 2024 - Something.pdf', contentType: 'application/pdf' });
+    const img = item('IMG1', { itemType: 'attachment', title: 'figure.png', contentType: 'image/png' });
+    const first = await sync(settings, 'users/42', emptyCache(), {}, () => {}, fakeZotero({ '/users/42': [pdf, img] }, 3).f);
+    expect(Object.keys(first.cache.papers)).toEqual(['PDF1']);
+    expect(first.cache.papers.PDF1).toMatchObject({ title: 'Smith 2024 - Something.pdf', itemType: 'attachment' });
+    const later = await sync(settings, 'users/42', first.cache, first.ledger, () => {}, fakeZotero({ '/users/42': [
+      item('PAR', { itemType: 'journalArticle', title: 'Something' }),
+      item('PDF1', { itemType: 'attachment', parentItem: 'PAR', contentType: 'application/pdf' }),
+    ] }, 4).f);
+    expect(Object.keys(later.cache.papers)).toEqual(['PAR']);
+    expect(later.cache.attachments.PDF1).toBe('PAR');
+  });
+});
+
 describe('syncAll', () => {
   it('syncs each library into its own cache and one ledger; a failing library does not stop the rest', async () => {
     const { f } = fakeZotero({

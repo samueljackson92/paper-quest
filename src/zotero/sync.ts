@@ -11,6 +11,7 @@ interface ZItem {
 }
 
 const PAGE = 100;
+const STANDALONE_DOCS = new Set(['application/pdf', 'application/epub+zip']);
 
 /** Fetch every page of a multi-object endpoint. Restarts if the library changes mid-way. */
 async function fetchAll(
@@ -33,11 +34,15 @@ async function fetchAll(
         changed = true;
         break;
       }
-      total = Number(res.headers.get('Total-Results') ?? res.data.length);
       items.push(...res.data);
-      onPage(items.length, total);
+      // If the browser can't read Total-Results, keep paging until a short page.
+      const header = res.headers.get('Total-Results');
+      total = header !== null ? Number(header) : res.data.length < PAGE ? items.length : Infinity;
+      onPage(items.length, Number.isFinite(total) ? total : 0);
       if (res.data.length === 0) break;
     }
+    // If Last-Modified-Version couldn't be read, the newest object's version is the library version.
+    if (version <= 0) version = items.reduce((m, it) => Math.max(m, it.version ?? 0), 0);
     if (!changed) return { items, version };
   }
   throw new Error('Library kept changing during sync; try again in a moment.');
@@ -99,6 +104,8 @@ export function applyItems(cache: Cache, items: ZItem[]) {
       if (d.parentItem) cache.annotations[k] = { key: k, parentKey: d.parentItem, dateAdded: d.dateAdded, kind: 'note' };
     } else if (d.itemType === 'attachment') {
       if (d.parentItem) cache.attachments[k] = d.parentItem;
+      // A PDF/EPUB with no parent item (e.g. Zotero couldn't retrieve its metadata) is still a paper.
+      else if (STANDALONE_DOCS.has(d.contentType)) cache.papers[k] = toPaper(it);
     } else if (!d.parentItem) {
       cache.papers[k] = toPaper(it);
     }
